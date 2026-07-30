@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "endpoint": "https://farm-simulator-xdd-counter.mechagdynia2.workers.dev",
+  "project_key": "b0f01fb1cc59b003c830a8c734de077e61b63c2e21606df6",
+  "build": "godot-2026.07"
+}

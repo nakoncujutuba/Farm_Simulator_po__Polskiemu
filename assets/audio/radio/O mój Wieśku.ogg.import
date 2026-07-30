@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cshnioqoddvb4"
+path="res://.godot/imported/O mój Wieśku.ogg-6e87881023815d90be9ff517a2024db1.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/radio/O mój Wieśku.ogg"
+dest_files=["res://.godot/imported/O mój Wieśku.ogg-6e87881023815d90be9ff517a2024db1.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,34 @@
+001[BABA]"Chłopie aleś ty najebany, gdzie jedzie?"
+002[FARMER]"Jadym do zborze kórwa sprzedać, nie widzi?"
+003[BABA]"Podwieź mnie chłopie, ja na targ leze, to mnie podrodze"
+004[FARMER]"BEEEEEK!"
+
+005[BABA]"Jedź szybciej, bo mi tu kurwa jajka skisną!"
+006[BABA]"Ja pierdolę, na piechotę bym szybciej doszła, ten jedzie ledwo co, taki najebany!"
+007[BABA]"Kurwa, co z tobą, ty niemoto jebany, co z tym traktorem? Jedź szybciej, kurwa!"
+008[BABA]"Ja pierdolę, jaki najebany, kurwa, ledwo jedzie!"
+
+009[BABA]"Lecisz jak wariat, ty pijusie, żebyś tylko czego nie rozjechał!"
+010[BABA]"Zwolnij Franek, bo mi gacie spadają, jak tak popierdalasz!"
+011[BABA]"Leć tak dalej, mój ty najebany buchaju!"
+
+012[BABA]"O ja pierdolę, no jajki mi potłucze!"
+013[BABA]"Tak popierdalasz Franek, że mi błoto z gumaków zwiewa!"
+014[BABA]"Jak tak będziesz leciał wariacie, to pójdziem za stodołę!"
+
+015[BABA]"Kurwa, jak jedziesz, baranie jeden nawalony!"
+016[BABA]"Ej Franek, co tam kurwa rozjechałeś, ty idioto, kurwa!"
+017[BABA]"Kurwa, toć to cielak! Rozjechałeś cielaka Kazika, ty pierdolony pijaku!"
+
+018[FARMER]"Pierdolę, na trzeźwo nie jadę, bo jeszcze wypadek będzie B-)"
+019[FARMER]"Kurwa, a rozładunek? Cofnij się rozładować!!"
+020[FARMER]"Kurwa, a rozładunek? Jedź do przodu rozładować!!"
+
+021[FARMER]"Okórwa, stać mnie na {LICZBA_PIENIĘDZY} win!!"
+022[FARMER]"Idziem w balet!!!"
+023[FARMER]"PRRRT!"
+
+024[OPIS]"Baba daje chłopu wino..."
+025[WYBÓR]"Podwieź babę darmo"
+026[WYBÓR]"Podwieź babę za wino"
+027[WYBÓR]"Olej babę, jedź za nią"
