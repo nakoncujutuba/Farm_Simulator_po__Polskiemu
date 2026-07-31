@@ -21,8 +21,9 @@ func _process(delta: float) -> void:
 	redraw_clock += delta
 	# Lekki wiatr nie potrzebuje odświeżania 60 razy na sekundę. Dziesięć
 	# klatek animacji wystarcza, a nie obciąża wersji webowej.
-	if redraw_clock >= 0.10:
-		redraw_clock = fmod(redraw_clock, 0.10)
+	var redraw_interval := 0.20 if game != null and game.mobile_web_mode else 0.10
+	if redraw_clock >= redraw_interval:
+		redraw_clock = fmod(redraw_clock, redraw_interval)
 		queue_redraw()
 
 

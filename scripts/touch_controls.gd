@@ -50,6 +50,7 @@ func _process(_delta: float) -> void:
 		and game.main_menu != null and not game.main_menu.visible
 		and game.shop_ui != null and not game.shop_ui.visible
 		and not game.celebration_active
+		and not game.is_baba_dialogue_active()
 	)
 	visible = gameplay_visible
 	if not visible:

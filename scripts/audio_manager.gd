@@ -16,6 +16,7 @@ var radio_index := -1
 var radio_enabled := false
 var r_was_down := false
 var audio_activated := false
+var web_audio_retry_queued := false
 var current_engine_path := ""
 var engine_pitch_idle := 0.72
 var engine_pitch_range := 0.42
@@ -65,11 +66,54 @@ func _load_audio() -> void:
 
 
 func activate_audio() -> void:
+	_resume_web_audio_context()
 	audio_activated = true
+	var master_bus := AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		AudioServer.set_bus_mute(master_bus, false)
+	_ensure_active_players()
+	if OS.has_feature("web") and not web_audio_retry_queued:
+		web_audio_retry_queued = true
+		get_tree().create_timer(0.20).timeout.connect(_retry_web_audio)
+
+
+func _ensure_active_players() -> void:
 	if background.stream != null and not background.playing:
 		background.play()
 	if engine.stream != null and not engine.playing:
 		engine.play()
+
+
+func _retry_web_audio() -> void:
+	web_audio_retry_queued = false
+	if not audio_activated:
+		return
+	_resume_web_audio_context()
+	_ensure_active_players()
+
+
+func _resume_web_audio_context() -> void:
+	if not OS.has_feature("web"):
+		return
+	# Mobilne Safari/Chrome potrafią pozostawić WebAudio w stanie "suspended"
+	# nawet po kliknięciu przycisku Godota. Wywołanie wykonywane bezpośrednio
+	# podczas zdarzenia dotykowego odblokowuje kontekst utworzony przez silnik.
+	JavaScriptBridge.eval(
+		"""
+		(function () {
+			if (typeof _godot_audio_resume === "function") {
+				_godot_audio_resume();
+			} else if (
+				typeof GodotAudio !== "undefined"
+				&& GodotAudio.ctx
+				&& GodotAudio.ctx.state !== "running"
+			) {
+				GodotAudio.ctx.resume().catch(function () {});
+			}
+		})();
+		""",
+		true
+	)
 
 
 func configure_vehicle(vehicle_data: Dictionary) -> void:

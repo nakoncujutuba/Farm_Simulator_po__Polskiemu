@@ -78,6 +78,7 @@ var touch_controls
 var main_menu
 var analytics
 var language := "PL"
+var mobile_web_mode := false
 var loaded_cargo_state: Array = []
 var loaded_attached_state: Array = []
 var loaded_trailer_x_state: Array = []
@@ -210,6 +211,13 @@ var license_path := "user://farm_simulator_xdd_license.cfg"
 
 
 func _ready() -> void:
+	mobile_web_mode = _detect_mobile_runtime()
+	if mobile_web_mode:
+		# 30 kroków fizyki wystarcza dla dwuwymiarowej jazdy, a telefon nie
+		# liczy już dwóch kosztownych aktualizacji pomiędzy klatkami obrazu.
+		Engine.physics_ticks_per_second = 30
+		Engine.max_physics_steps_per_frame = 2
+		Engine.max_fps = 30
 	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
 	analytics = AnalyticsClientScript.new()
@@ -310,6 +318,7 @@ func _ready() -> void:
 	weather = WeatherScript.new()
 	weather.name = "Clouds"
 	weather_layer.add_child(weather)
+	weather.set_mobile_mode(mobile_web_mode)
 	weather.configure(terrain.world_seed, saved_weather_type)
 	if saved_weather_type >= 0:
 		weather.weather = saved_weather_type
@@ -364,6 +373,41 @@ func _ready() -> void:
 	dialogue_audio.name = "DialogueAudio"
 	add_child(dialogue_audio)
 	_place_world_immediately()
+
+
+func _input(event: InputEvent) -> void:
+	if audio_manager == null:
+		return
+	var user_gesture: bool = false
+	if event is InputEventScreenTouch:
+		user_gesture = event.pressed
+	elif event is InputEventMouseButton:
+		user_gesture = event.pressed
+	elif event is InputEventKey:
+		user_gesture = event.pressed
+	if user_gesture:
+		# Na Web musi wykonać się w tej samej obsłudze gestu użytkownika.
+		audio_manager.activate_audio()
+
+
+func _detect_mobile_runtime() -> bool:
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"):
+		return true
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval(
+		"""
+		(function () {
+			var mobileAgent = /Android|iPhone|iPad|iPod|IEMobile|Opera Mini/i.test(
+				navigator.userAgent || ""
+			);
+			var compactTouchScreen = (navigator.maxTouchPoints || 0) > 1
+				&& Math.min(screen.width || 9999, screen.height || 9999) < 900;
+			return mobileAgent || compactTouchScreen;
+		})();
+		""",
+		true
+	))
 
 
 func _physics_process(delta: float) -> void:
@@ -1084,16 +1128,22 @@ func _build_hud() -> void:
 	baba_choice_panel.size = Vector2(670.0, 156.0)
 	baba_choice_panel.visible = false
 	layer.add_child(baba_choice_panel)
-	for text in [
+	var baba_choices := [
 		"1. Podwieź babę darmo",
 		"2. Podwieź babę za wino",
 		"3. Olej babę, jedź za nią"
-	]:
-		var choice := Label.new()
-		choice.text = text
+	]
+	for index in range(baba_choices.size()):
+		var choice := Button.new()
+		choice.text = baba_choices[index]
 		choice.custom_minimum_size = Vector2(670.0, 46.0)
 		choice.add_theme_font_size_override("font_size", 20)
 		choice.add_theme_color_override("font_color", Color.WHITE)
+		choice.add_theme_color_override("font_hover_color", Color("#f0d477"))
+		choice.add_theme_color_override("font_pressed_color", Color("#f0d477"))
+		choice.focus_mode = Control.FOCUS_NONE
+		choice.mouse_filter = Control.MOUSE_FILTER_STOP
+		choice.pressed.connect(_choose_baba_option.bind(index + 1))
 		baba_choice_panel.add_child(choice)
 
 	passenger_bubble = ColorRect.new()
@@ -1521,8 +1571,8 @@ func _handle_baba_dialogue_input() -> void:
 
 func _refresh_baba_choice_colors() -> void:
 	for index in range(baba_choice_panel.get_child_count()):
-		var label := baba_choice_panel.get_child(index) as Label
-		label.add_theme_color_override(
+		var button := baba_choice_panel.get_child(index) as Button
+		button.add_theme_color_override(
 			"font_color", Color("#f0d477") if index == baba_choice_index else Color.WHITE
 		)
 
@@ -2382,7 +2432,7 @@ func set_language(value: String) -> void:
 		var choices_en := ["1. Give her a free ride", "2. Give her a ride for wine", "3. Ignore her and drive on"]
 		var choices := choices_pl if language == "PL" else choices_en
 		for index in range(3):
-			(baba_choice_panel.get_child(index) as Label).text = choices[index]
+			(baba_choice_panel.get_child(index) as Button).text = choices[index]
 
 
 func _tr(polish: String, english: String) -> String:

@@ -138,10 +138,21 @@ func _process(_delta: float) -> bool:
 		push_error("Dialog Baby nie dochodzi do wyboru trzech odpowiedzi.")
 		quit(18)
 		return true
+	game.touch_controls._process(0.016)
+	if game.touch_controls.visible:
+		push_error("Sterowanie jazdą zasłania dotykowy wybór dialogu Baby.")
+		quit(21)
+		return true
+	for choice_index in range(3):
+		var choice_button := game.baba_choice_panel.get_child(choice_index) as Button
+		if choice_button == null or choice_button.pressed.get_connections().is_empty():
+			push_error("Opcja %d dialogu Baby nie jest przyciskiem dotykowym." % (choice_index + 1))
+			quit(22)
+			return true
 	var wine_before := int(game.alcohol.inventory.wine)
-	game._choose_baba_option(2)
+	(game.baba_choice_panel.get_child(1) as Button).pressed.emit()
 	if int(game.alcohol.inventory.wine) != wine_before + 1:
-		push_error("Podwiezienie Baby za wino nie dodaje wina.")
+		push_error("Dotykowe podwiezienie Baby za wino nie dodaje wina.")
 		quit(19)
 		return true
 	game.dialogue_audio.stop()

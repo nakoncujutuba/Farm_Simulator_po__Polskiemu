@@ -7,6 +7,8 @@ var previous_weather := -1
 var wind_speed := 18.0
 var clouds: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+var mobile_mode := false
+var update_clock := 0.0
 
 
 func _ready() -> void:
@@ -23,6 +25,11 @@ func configure(seed_value: int, excluded_weather: int = -1) -> void:
 	weather = candidates[rng.randi_range(0, candidates.size() - 1)]
 	wind_speed = rng.randf_range(12.0, 27.0)
 	_create_clouds()
+
+
+func set_mobile_mode(enabled: bool) -> void:
+	mobile_mode = enabled
+	update_clock = 0.0
 
 
 func _create_clouds() -> void:
@@ -43,8 +50,14 @@ func _create_clouds() -> void:
 
 
 func _process(delta: float) -> void:
+	update_clock += delta
+	var update_interval := 0.05 if mobile_mode else 0.0
+	if update_interval > 0.0 and update_clock < update_interval:
+		return
+	var movement_delta := update_clock
+	update_clock = 0.0
 	for cloud in clouds:
-		cloud.x = float(cloud.x) + wind_speed * float(cloud.speed) * delta
+		cloud.x = float(cloud.x) + wind_speed * float(cloud.speed) * movement_delta
 		var width := 230.0 * float(cloud.scale)
 		if float(cloud.x) > size.x + width:
 			cloud.x = -width - rng.randf_range(30.0, 270.0)
