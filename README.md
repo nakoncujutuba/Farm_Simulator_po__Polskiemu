@@ -3,6 +3,8 @@
 > **18+ — gra zawiera niecenzuralny język, alkohol oraz treści przeznaczone
 > wyłącznie dla dorosłych odbiorców.**
 
+https://nakoncujutuba.github.io/Farm_Simulator_po__Polskiemu/
+
 Niezależny port stabilnej wersji Windows do Godota 4.3. Wersja Java oraz
 nadrzędny folder `assets` są wzorcem tylko do odczytu; projekt używa własnej
 kopii tych samych aktywnych grafik i dźwięków.
