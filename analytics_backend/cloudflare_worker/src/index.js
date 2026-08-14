@@ -40,6 +40,11 @@ function validToken(value, min, max) {
     && /^[a-zA-Z0-9._-]+$/.test(value);
 }
 
+function countryCode(request) {
+  const value = String(request.cf?.country || "XX").toUpperCase();
+  return /^[A-Z]{2}$/.test(value) ? value : "XX";
+}
+
 async function recordEvent(request, env) {
   if (!env.INGEST_KEY) {
     return json(request, env, { error: "server_not_configured" }, 503);
@@ -78,19 +83,26 @@ async function recordEvent(request, env) {
 
   const installHash = await sha256(body.install_id);
   const build = String(body.build || "unknown").slice(0, 64);
+  const country = countryCode(request);
   const eventResult = await env.DB.prepare(
     `INSERT OR IGNORE INTO events
-      (event_id, kind, install_hash, platform, build)
-     VALUES (?, ?, ?, ?, ?)`
-  ).bind(body.event_id, kind, installHash, platform, build).run();
+      (event_id, kind, install_hash, platform, build, country_code)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).bind(body.event_id, kind, installHash, platform, build, country).run();
 
   if (kind === "install") {
     await env.DB.prepare(
       `INSERT OR IGNORE INTO installations
-        (install_hash, platform, first_build)
-       VALUES (?, ?, ?)`
-    ).bind(installHash, platform, build).run();
+        (install_hash, platform, first_build, country_code)
+       VALUES (?, ?, ?, ?)`
+    ).bind(installHash, platform, build, country).run();
   }
+
+  // Odświeżaj kraj także dla wcześniejszych instalacji. Dzięki temu rekordy
+  // sprzed migracji dostaną kraj przy kolejnej sesji bez ponownej instalacji.
+  await env.DB.prepare(
+    "UPDATE installations SET country_code = ? WHERE install_hash = ?"
+  ).bind(country, installHash).run();
 
   return json(request, env, {
     ok: true,
@@ -99,23 +111,33 @@ async function recordEvent(request, env) {
 }
 
 async function readStats(request, env) {
-  const [installRow, totals, platforms, recent] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS total FROM installations").first(),
-    env.DB.prepare(
-      `SELECT kind, COUNT(*) AS total
-       FROM events GROUP BY kind ORDER BY kind`
-    ).all(),
-    env.DB.prepare(
-      `SELECT platform, COUNT(*) AS total
-       FROM installations GROUP BY platform ORDER BY total DESC`
-    ).all(),
-    env.DB.prepare(
-      `SELECT substr(created_at, 1, 10) AS day, kind, COUNT(*) AS total
-       FROM events
-       WHERE created_at >= datetime('now', '-30 days')
-       GROUP BY day, kind ORDER BY day DESC, kind`
-    ).all(),
-  ]);
+  const [installRow, totals, platforms, countries, sessionsByCountry, recent] =
+    await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total FROM installations").first(),
+      env.DB.prepare(
+        `SELECT kind, COUNT(*) AS total
+         FROM events GROUP BY kind ORDER BY kind`
+      ).all(),
+      env.DB.prepare(
+        `SELECT platform, COUNT(*) AS total
+         FROM installations GROUP BY platform ORDER BY total DESC`
+      ).all(),
+      env.DB.prepare(
+        `SELECT country_code AS country, COUNT(*) AS total
+         FROM installations GROUP BY country_code ORDER BY total DESC, country`
+      ).all(),
+      env.DB.prepare(
+        `SELECT country_code AS country, COUNT(*) AS total
+         FROM events WHERE kind = 'session'
+         GROUP BY country_code ORDER BY total DESC, country`
+      ).all(),
+      env.DB.prepare(
+        `SELECT substr(created_at, 1, 10) AS day, kind, COUNT(*) AS total
+         FROM events
+         WHERE created_at >= datetime('now', '-30 days')
+         GROUP BY day, kind ORDER BY day DESC, kind`
+      ).all(),
+    ]);
   const eventTotals = { sessions: 0, plays: 0 };
   for (const row of totals.results) {
     if (row.kind === "session") eventTotals.sessions = row.total;
@@ -126,6 +148,8 @@ async function readStats(request, env) {
     sessions: eventTotals.sessions,
     games_started: eventTotals.plays,
     installations_by_platform: platforms.results,
+    installations_by_country: countries.results,
+    sessions_by_country: sessionsByCountry.results,
     last_30_days: recent.results,
   });
 }
