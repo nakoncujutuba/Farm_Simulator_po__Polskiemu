@@ -4,10 +4,13 @@ Licznik zapisuje wyłącznie:
 
 - losowy identyfikator instalacji, zahaszowany po stronie serwera,
 - platformę (`web`, `android`, `windows` lub `linux`),
+- dwuliterowy kod kraju połączenia przekazany przez Cloudflare (np. `PL`),
 - numer kompilacji,
 - zdarzenia `install`, `session` i `play`.
 
 Kod nie pobiera nazwy gracza, adresu e-mail, GPS ani identyfikatora sprzętu.
+Adres IP służy Cloudflare do ustalenia kraju, ale nie jest zapisywany w bazie
+licznika. Kod `XX` oznacza, że kraju nie udało się ustalić.
 „Unikalne osoby” są w praktyce unikalnymi instalacjami: jedna osoba na dwóch
 urządzeniach zostanie policzona dwa razy, a wyczyszczenie danych przeglądarki
 utworzy nową instalację.
@@ -29,6 +32,11 @@ Wymagane są darmowe konto Cloudflare oraz Node.js.
 4. Utwórz tabele:
 
    `npx wrangler d1 execute farm-simulator-xdd-counter --remote --file=./schema.sql`
+
+   Jeśli baza już istniała przed dodaniem statystyk krajów, zamiast ponownego
+   uruchamiania `schema.sql` wykonaj jednorazową migrację:
+
+   `npx wrangler d1 execute farm-simulator-xdd-counter --remote --file=./migrations/0002_add_country.sql`
 
 5. Ustaw trudny, losowy klucz przyjmowania zdarzeń:
 
@@ -53,7 +61,10 @@ Otwórz w przeglądarce:
 `https://ADRES-WORKERA.workers.dev/stats`
 
 Zobaczysz liczbę unikalnych instalacji, sesji, rozpoczętych gier, podział na
-platformy oraz statystyki z ostatnich 30 dni.
+platformy i kraje oraz statystyki z ostatnich 30 dni. Pole
+`installations_by_country` pokazuje ostatnio rozpoznany kraj danej instalacji,
+a `sessions_by_country` liczbę sesji z poszczególnych krajów. Stare rekordy są
+widoczne jako `XX`; kraj instalacji uzupełni się przy jej kolejnej sesji.
 
 Klucz w aplikacji ogranicza przypadkowe wysyłanie śmieci, ale nie jest sekretem:
 każdy klucz zapisany w grze można odczytać. Publicznego licznika nie należy

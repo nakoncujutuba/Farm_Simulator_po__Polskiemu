@@ -43,7 +43,8 @@ Projekt ma wspólny dla wersji WWW, Windows i przyszłego APK licznik:
 
 - unikalnych instalacji,
 - uruchomień aplikacji,
-- faktycznie rozpoczętych gier.
+- faktycznie rozpoczętych gier,
+- krajów połączenia na poziomie dwuliterowego kodu (bez zapisywania adresów IP).
 
 Licznik można wyłączyć w ustawieniach gry. Instrukcja wdrożenia własnego
 endpointu Cloudflare Worker + D1 znajduje się w
