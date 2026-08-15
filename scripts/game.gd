@@ -22,6 +22,7 @@ const TouchControlsScript := preload("res://scripts/touch_controls.gd")
 const MainMenuScript := preload("res://scripts/main_menu.gd")
 const TreeWindScript := preload("res://scripts/tree_wind.gd")
 const AnalyticsClientScript := preload("res://scripts/analytics_client.gd")
+const StripclubInteriorScript := preload("res://scripts/stripclub_interior.gd")
 
 const START_X := 130.0
 const MAX_SPEED_KMH := 35.0
@@ -37,7 +38,7 @@ const FARMER_JUMP_SPEED := 275.0
 const FARMER_GRAVITY := 620.0
 const TRAILER_DISTANCE := 190.0
 const MAX_ACTIVE_TRAILERS := 3
-const FULL_GAME_CODE := "alejestemnajebany"
+const FULL_GAME_CODE := "bimber"
 const BASE_HORSEPOWER := 300.0
 const BASE_MAX_PULL_TONS := 9.0
 const TRIP_SPEED_BONUS_PER_10_HP := 0.5
@@ -77,6 +78,7 @@ var roadside_npcs
 var touch_controls
 var main_menu
 var analytics
+var stripclub
 var language := "PL"
 var mobile_web_mode := false
 var loaded_cargo_state: Array = []
@@ -365,6 +367,10 @@ func _ready() -> void:
 	touch_controls.name = "TouchControls"
 	touch_controls.configure(self)
 	get_node("HUD").add_child(touch_controls)
+	stripclub = StripclubInteriorScript.new()
+	stripclub.name = "StripclubInterior"
+	stripclub.configure(self)
+	get_node("HUD").add_child(stripclub)
 	main_menu = MainMenuScript.new()
 	main_menu.name = "MainMenu"
 	main_menu.configure(self)
@@ -426,6 +432,13 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_delivery_state(delta)
 	_handle_action_keys()
+	if stripclub != null and stripclub.is_open:
+		tractor_speed = 0.0
+		dashboard.visible = false
+		stripclub.update_interior(delta)
+		audio_manager.update_audio(0.0, 1.0, 0.0, false, false)
+		_update_hud()
+		return
 	if shop_ui.visible:
 		tractor_speed = 0.0
 		dashboard.visible = false
@@ -472,21 +485,29 @@ func _physics_process(delta: float) -> void:
 func _handle_action_keys() -> void:
 	var escape_down := Input.is_key_pressed(KEY_ESCAPE)
 	if escape_down and not escape_was_down:
-		if shop_ui.visible:
+		if stripclub != null and stripclub.is_open:
+			stripclub.close_club()
+		elif shop_ui.visible:
 			shop_ui.close_shop()
 		else:
 			main_menu.visible = true
 	escape_was_down = escape_down
 	var f_down := Input.is_key_pressed(KEY_F)
 	if f_down and not f_was_down:
-		if shop_ui.visible:
+		if stripclub != null and stripclub.is_open:
+			stripclub.close_club()
+		elif shop_ui.visible:
 			shop_ui.close_shop()
+		elif _near_stripclub():
+			stripclub.open_club()
 		elif _is_in_farm_shop_range():
 			shop_ui.open_shop(false)
 		elif _near_roadside_shop():
 			shop_ui.open_shop(true)
 	f_was_down = f_down
 	if shop_ui.visible:
+		return
+	if stripclub != null and stripclub.is_open:
 		return
 	if is_baba_dialogue_active():
 		_handle_baba_dialogue_input()
@@ -801,7 +822,9 @@ func _update_visuals(delta: float) -> void:
 		tractor_visual_ang_vel = clampf(tractor_visual_ang_vel, -0.065, 0.065)
 		tractor_visual_angle += tractor_visual_ang_vel * frame_scale
 	var tractor_position := Vector2(tractor_x, tractor_visual_y)
-	tractor.set_body_pose(tractor_position, tractor_visual_angle - wheelie_angle)
+	var displayed_vehicle_angle := tractor_visual_angle - wheelie_angle
+	tractor.set_body_pose(tractor_position, displayed_vehicle_angle)
+	_update_integrated_vehicle_trailer_pose(tractor_position, displayed_vehicle_angle)
 
 	for index in range(trailers.size()):
 		var unit_x := trailer_xs[index]
@@ -835,15 +858,14 @@ func _update_visuals(delta: float) -> void:
 	if player_in_tractor:
 		farmer.z_index = 8
 		farmer.ensure_seated_visual()
-		var displayed_angle := tractor_visual_angle - wheelie_angle
 		var occupant_scale := float(current_vehicle_data.get("occupant_scale", 1.0))
 		farmer.scale = Vector2.ONE * occupant_scale
 		var seat_offset := Vector2(
 			float(current_vehicle_data.get("seat_x", -26.8)),
 			float(current_vehicle_data.get("seat_y", -16.0))
-		).rotated(displayed_angle)
+		).rotated(displayed_vehicle_angle)
 		farmer.position = tractor_position + seat_offset
-		farmer.rotation = displayed_angle
+		farmer.rotation = displayed_vehicle_angle
 		farmer.set_facing(tractor_speed >= -0.1)
 	else:
 		farmer.z_index = 15
@@ -851,6 +873,34 @@ func _update_visuals(delta: float) -> void:
 		farmer.position = Vector2(farmer_x, farmer_y)
 		farmer.rotation = 0.0
 	farmer.update_animation(delta)
+
+
+func _update_integrated_vehicle_trailer_pose(
+	vehicle_position: Vector2, vehicle_angle: float
+) -> void:
+	if tractor == null or not tractor.has_integrated_trailer():
+		return
+	var hitch_world: Vector2 = (
+		vehicle_position + tractor.integrated_trailer_hitch_offset().rotated(vehicle_angle)
+	)
+	var axle_vector: Vector2 = tractor.integrated_trailer_axle_vector()
+	if axle_vector.length_squared() <= 0.001:
+		return
+	# Najpierw szacujemy X osi przyczepki z bieżącego ustawienia auta, potem
+	# kierujemy koło na rzeczywistą wysokość drogi. Zaczep zostaje nieruchomy,
+	# a przyczepka może przełamać się względem nadwozia na szczycie górki.
+	var estimated_axle: Vector2 = hitch_world + axle_vector.rotated(vehicle_angle)
+	var wheel_radius: float = tractor.integrated_trailer_wheel_radius()
+	var trailer_sink := float(current_vehicle_data.get("trailer_ground_sink", 0.0))
+	var desired_axle := Vector2(
+		estimated_axle.x,
+		terrain.height_at(estimated_axle.x) - wheel_radius + trailer_sink
+	)
+	var hitch_to_ground: Vector2 = desired_axle - hitch_world
+	if hitch_to_ground.length_squared() <= 0.001:
+		return
+	var trailer_world_angle: float = hitch_to_ground.angle() - axle_vector.angle()
+	tractor.set_integrated_trailer_world_angle(trailer_world_angle, vehicle_angle)
 
 
 func _update_audio_and_smoke(delta: float) -> void:
@@ -872,6 +922,7 @@ func _update_audio_and_smoke(delta: float) -> void:
 		and dashboard.definitions.has(current_vehicle_name)
 		and main_menu != null and not main_menu.visible
 		and shop_ui != null and not shop_ui.visible
+		and (stripclub == null or not stripclub.is_open)
 		and not celebration_active
 	)
 	if player_in_tractor:
@@ -1196,6 +1247,11 @@ func _update_hud() -> void:
 		action_label.text = _tr("CZAS STOP!", "TIMER STOP!")
 	elif alcohol.drunkness <= 0.01 and player_in_tractor:
 		action_label.text = no_drive_text
+	elif _near_stripclub():
+		var club_blink := int(Time.get_ticks_msec() / 360) % 2 == 0
+		action_label.text = (
+			_tr("F — WEJDŹ DO KLUBU", "F — ENTER CLUB") if club_blink else ""
+		)
 	needs_hud.set_values(
 		alcohol.happiness, alcohol.drunkness, alcohol.permille,
 		alcohol.inventory, alcohol.selected_type
@@ -1213,6 +1269,7 @@ func _update_hud() -> void:
 	delivery_hud.visible = (
 		delivery_hud.visible
 		and shop_ui != null and not shop_ui.visible
+		and (stripclub == null or not stripclub.is_open)
 		and main_menu != null and not main_menu.visible
 	)
 
@@ -1462,6 +1519,13 @@ func _near_roadside_shop() -> bool:
 		if absf(player_x - shop_x) <= 250.0:
 			return true
 	return false
+
+
+func _near_stripclub() -> bool:
+	if scenery == null or scenery.stripclub_position <= 0.0:
+		return false
+	var player_x := tractor_x if player_in_tractor else farmer_x
+	return absf(player_x - scenery.stripclub_position) <= 220.0
 
 
 func start_baba_dialogue() -> void:
@@ -1813,8 +1877,12 @@ func _touch_rope() -> void:
 
 
 func _touch_shop() -> void:
-	if shop_ui.visible:
+	if stripclub != null and stripclub.is_open:
+		stripclub.close_club()
+	elif shop_ui.visible:
 		shop_ui.close_shop()
+	elif _near_stripclub():
+		stripclub.open_club()
 	elif _is_in_farm_shop_range():
 		shop_ui.open_shop(false)
 	elif _near_roadside_shop():
@@ -2427,6 +2495,8 @@ func set_language(value: String) -> void:
 	alcohol.language = language
 	if main_menu != null:
 		main_menu.refresh()
+	if stripclub != null:
+		stripclub.refresh_language()
 	if baba_choice_panel != null and baba_choice_panel.get_child_count() >= 3:
 		var choices_pl := ["1. Podwieź babę darmo", "2. Podwieź babę za wino", "3. Olej babę, jedź za nią"]
 		var choices_en := ["1. Give her a free ride", "2. Give her a ride for wine", "3. Ignore her and drive on"]

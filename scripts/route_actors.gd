@@ -142,8 +142,10 @@ func _update_baba(delta: float) -> void:
 			baba.update_animation(delta)
 			return
 	if baba_mode == "boarding":
+		baba.visible = true
+		baba.rotation = 0.0
 		baba.z_index = 3
-		var boarding_x: float = game.trailer_xs[0] + 38.0
+		var boarding_x := _baba_boarding_x()
 		baba_x = move_toward(baba_x, boarding_x, 48.0 * delta)
 		baba.position = Vector2(baba_x, terrain.height_at(baba_x))
 		baba.set_facing(boarding_x >= baba_x)
@@ -152,17 +154,35 @@ func _update_baba(delta: float) -> void:
 		if absf(baba_x - boarding_x) <= 8.0:
 			baba_mode = "riding"
 			baba.set_art_scale(0.143)
+			baba.visible = _baba_carrier_mode() != "bus"
 		return
 	if baba_mode == "riding":
 		if game.cargo_action == "unloading" and absf(game.tractor_x - SALE_X) <= 90.0:
 			baba_mode = "departing"
+			baba.visible = true
 			baba.set_art_scale(0.205)
 			baba_x = game.tractor_x + TRACTOR_VISUAL_LENGTH * 0.5 + 22.0
 		else:
-			var unit = game.trailers[0]
-			var local_offset := Vector2(38.0, -29.0).rotated(unit.rotation)
-			baba.position = unit.position + local_offset
-			baba.rotation = unit.rotation
+			var carrier_mode := _baba_carrier_mode()
+			if carrier_mode == "bus":
+				# W Autosanie pasażerka siedzi wewnątrz kabiny pasażerskiej.
+				baba.visible = false
+				baba.position = game.tractor.position
+				return
+			baba.visible = true
+			if carrier_mode == "fiat_trailer":
+				baba.position = game.tractor.integrated_trailer_passenger_world_position()
+				baba.rotation = game.tractor.integrated_trailer_world_rotation()
+			else:
+				var trailer_index := _first_attached_trailer_index()
+				if trailer_index < 0:
+					baba.position = game.tractor.position + Vector2(-48.0, -24.0)
+					baba.rotation = game.tractor.rotation
+				else:
+					var unit = game.trailers[trailer_index]
+					var local_offset := Vector2(38.0, -29.0).rotated(unit.rotation)
+					baba.position = unit.position + local_offset
+					baba.rotation = unit.rotation
 			# Cargo jest poziom niżej, burta przyczepy i ciągnik poziom wyżej.
 			baba.z_index = 6
 			baba.set_facing(true)
@@ -170,6 +190,7 @@ func _update_baba(delta: float) -> void:
 			baba.update_animation(delta)
 			return
 	if baba_mode == "departing":
+		baba.visible = true
 		baba.rotation = 0.0
 		baba.z_index = 14
 		baba_x += 18.0 * delta
@@ -219,6 +240,34 @@ func _update_baba(delta: float) -> void:
 	baba.position = Vector2(baba_x, terrain.height_at(baba_x))
 	baba.set_facing(true)
 	baba.update_animation(delta)
+
+
+func _baba_carrier_mode() -> String:
+	if game.current_vehicle_name == "Autosan H9-21":
+		return "bus"
+	if game.current_vehicle_name == "Fiat 126p" and game.tractor.has_integrated_trailer():
+		return "fiat_trailer"
+	return "farm_trailer"
+
+
+func _first_attached_trailer_index() -> int:
+	for index in range(game.trailer_attached.size()):
+		if game.trailer_attached[index]:
+			return index
+	return -1
+
+
+func _baba_boarding_x() -> float:
+	var carrier_mode := _baba_carrier_mode()
+	if carrier_mode == "bus":
+		# Przednie drzwi Autosana znajdują się po prawej stronie grafiki.
+		return game.tractor.to_global(Vector2(100.0, 0.0)).x
+	if carrier_mode == "fiat_trailer":
+		return game.tractor.integrated_trailer_passenger_world_position().x
+	var trailer_index := _first_attached_trailer_index()
+	if trailer_index >= 0:
+		return game.trailer_xs[trailer_index] + 38.0
+	return game.tractor_x - 48.0
 
 
 func _update_hen(delta: float) -> void:

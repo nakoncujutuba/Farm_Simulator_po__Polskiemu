@@ -27,7 +27,14 @@ const TRACTORS: Dictionary = {
 		"body_x": 0.0, "body_y": 0.0, "front_x": 271.0, "front_y": 67.0,
 		"back_x": 178.0, "back_y": 67.0, "extra_x": 49.0, "extra_y": 67.0,
 		"origin_x": 224.5, "ground_sink": 7.0,
-		"seat_x": -8.0, "seat_y": 15.0, "occupant_scale": 0.58
+		"seat_x": -8.0, "seat_y": 15.0, "occupant_scale": 0.58,
+		# Przyczepka jest częścią źródłowego PNG, ale obraca się niezależnie
+		# wokół zaczepu przy tylnym zderzaku Malucha.
+		"articulated_trailer": true,
+		"trailer_split_x": 136.0, "trailer_hitch_x": 136.0,
+		"trailer_hitch_y": 70.0, "trailer_ground_sink": 5.8,
+		"trailer_passenger_x": 50.0, "trailer_passenger_y": 47.0,
+		"hitch_x": 0.0, "hitch_y": 70.0
 	},
 	"Autosan H9-21": {
 		"price": 0, "max_speed": 88.0, "horsepower": 150.0, "full_width": 420.0,
@@ -38,7 +45,9 @@ const TRACTORS: Dictionary = {
 		"front": "res://assets/vehicles/autosan_h9_21/autosan_h9_21_f_w.png",
 		"back": "res://assets/vehicles/autosan_h9_21/autosan_h9_21_b_w.png",
 		"body_x": 0.0, "body_y": 0.0, "front_x": 309.0, "front_y": 145.0,
-		"back_x": 129.0, "back_y": 145.0, "origin_x": 219.0
+		"back_x": 129.0, "back_y": 145.0, "origin_x": 219.0,
+		# Kierowca siedzi za przednią szybą, a nie nad dachem autobusu.
+		"seat_x": 84.0, "seat_y": -4.0, "occupant_scale": 0.78
 	},
 	"Ursus C-360": {
 		"price": 500, "max_speed": 50.0, "horsepower": 400.0, "full_width": 272.0,

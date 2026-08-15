@@ -188,6 +188,16 @@ func toggle_radio() -> void:
 		_play_next_radio_track()
 
 
+func ensure_radio_on() -> void:
+	if radio_tracks.is_empty():
+		return
+	if not radio_enabled:
+		radio_enabled = true
+		_play_next_radio_track()
+	elif not radio.playing:
+		_play_next_radio_track()
+
+
 func _play_next_radio_track() -> void:
 	radio_index = posmod(radio_index + 1, radio_tracks.size())
 	radio.stream = load(radio_tracks[radio_index])

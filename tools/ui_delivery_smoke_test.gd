@@ -87,6 +87,15 @@ func _initialize() -> void:
 	if game.shop_ui.trailer_checks.size() != 5:
 		_fail("Panel przyczepy nie ma pięciu checkboxów kopii.", game)
 		return
+	for checkbox in game.shop_ui.trailer_checks:
+		var checkbox_style := checkbox.get_theme_stylebox("normal") as StyleBoxFlat
+		if (
+			checkbox_style == null
+			or not is_equal_approx(checkbox_style.bg_color.r, checkbox_style.bg_color.g)
+			or not is_equal_approx(checkbox_style.bg_color.g, checkbox_style.bg_color.b)
+		):
+			_fail("Checkboxy w sklepie nie mają szarego podświetlenia.", game)
+			return
 	game.shop_ui._toggle_trailer_copy(1)
 	await process_frame
 	await process_frame

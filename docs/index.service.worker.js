@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1785458533|7292040';
+const CACHE_VERSION = '1786830332|21628627';
 /** @type {string} */
 const CACHE_PREFIX = 'Farm Simulator X-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
