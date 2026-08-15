@@ -7,6 +7,8 @@ var body_sprite: Sprite2D
 var front_wheel_sprite: Sprite2D
 var back_wheel_sprite: Sprite2D
 var extra_wheel_sprite: Sprite2D
+var integrated_trailer_root: Node2D
+var integrated_trailer_body: Sprite2D
 var wheel_distance_accumulator := 0.0
 var model_data: Dictionary = {
 	"body": "res://assets/tractor/C-330/Ursus C-330_35km_h_no_w_cropped.png",
@@ -34,11 +36,11 @@ func configure_model(data: Dictionary) -> void:
 
 func _build_model() -> void:
 	extra_wheel_sprite = null
+	integrated_trailer_root = null
+	integrated_trailer_body = null
 	body_sprite = _make_sprite("Body", String(model_data.body), 3)
 	front_wheel_sprite = _make_sprite("FrontWheel", String(model_data.front), 2)
 	back_wheel_sprite = _make_sprite("BackWheel", String(model_data.back), 1)
-	if model_data.has("extra_wheel"):
-		extra_wheel_sprite = _make_sprite("ExtraWheel", String(model_data.extra_wheel), 1)
 	var origin_x := float(model_data.get("origin_x", float(model_data.full_width) * 0.5))
 	var origin_y := float(model_data.get(
 		"origin_y",
@@ -49,10 +51,21 @@ func _build_model() -> void:
 	))
 	var origin := Vector2(origin_x, origin_y)
 	model_origin = origin
-	body_sprite.position = (
-		Vector2(float(model_data.body_x), float(model_data.body_y))
-		+ body_sprite.texture.get_size() * 0.5 - origin
-	) * ART_SCALE
+	if bool(model_data.get("articulated_trailer", false)):
+		_build_integrated_trailer(origin)
+	else:
+		body_sprite.position = (
+			Vector2(float(model_data.body_x), float(model_data.body_y))
+			+ body_sprite.texture.get_size() * 0.5 - origin
+		) * ART_SCALE
+		if model_data.has("extra_wheel"):
+			extra_wheel_sprite = _make_sprite(
+				"ExtraWheel", String(model_data.extra_wheel), 1
+			)
+			extra_wheel_sprite.position = Vector2(
+				float(model_data.extra_x) - origin_x,
+				float(model_data.extra_y) - origin_y
+			) * ART_SCALE
 	front_wheel_sprite.position = Vector2(
 		float(model_data.front_x) - origin_x,
 		float(model_data.front_y) - origin_y
@@ -61,17 +74,59 @@ func _build_model() -> void:
 		float(model_data.back_x) - origin_x,
 		float(model_data.back_y) - origin_y
 	) * ART_SCALE
-	if extra_wheel_sprite != null:
-		extra_wheel_sprite.position = Vector2(
-			float(model_data.extra_x) - origin_x,
-			float(model_data.extra_y) - origin_y
-		) * ART_SCALE
 	front_wheel_radius = maxf(
 		front_wheel_sprite.texture.get_width(), front_wheel_sprite.texture.get_height()
 	) * 0.5 * ART_SCALE
 	back_wheel_radius = maxf(
 		back_wheel_sprite.texture.get_width(), back_wheel_sprite.texture.get_height()
 	) * 0.5 * ART_SCALE
+
+
+func _build_integrated_trailer(origin: Vector2) -> void:
+	var body_size := body_sprite.texture.get_size()
+	var split_x := clampf(
+		float(model_data.get("trailer_split_x", body_size.x * 0.45)),
+		1.0, body_size.x - 1.0
+	)
+	# Główna karoseria i przyczepka korzystają z dwóch regionów tego samego
+	# PNG. Nie dublujemy więc grafiki ani nie zostawiamy statycznej przyczepy.
+	body_sprite.region_enabled = true
+	body_sprite.region_rect = Rect2(split_x, 0.0, body_size.x - split_x, body_size.y)
+	body_sprite.position = (
+		Vector2(
+			float(model_data.body_x) + split_x + (body_size.x - split_x) * 0.5,
+			float(model_data.body_y) + body_size.y * 0.5
+		) - origin
+	) * ART_SCALE
+
+	var hitch_source := Vector2(
+		float(model_data.get("trailer_hitch_x", split_x)),
+		float(model_data.get("trailer_hitch_y", float(model_data.extra_y)))
+	)
+	integrated_trailer_root = Node2D.new()
+	integrated_trailer_root.name = "IntegratedTrailer"
+	integrated_trailer_root.position = (hitch_source - origin) * ART_SCALE
+	add_child(integrated_trailer_root)
+	integrated_trailer_body = _make_sprite_on(
+		integrated_trailer_root, "Body", String(model_data.body), 3
+	)
+	integrated_trailer_body.region_enabled = true
+	integrated_trailer_body.region_rect = Rect2(0.0, 0.0, split_x, body_size.y)
+	integrated_trailer_body.position = (
+		Vector2(
+			float(model_data.body_x) + split_x * 0.5,
+			float(model_data.body_y) + body_size.y * 0.5
+		) - hitch_source
+	) * ART_SCALE
+	if model_data.has("extra_wheel"):
+		extra_wheel_sprite = _make_sprite_on(
+			integrated_trailer_root,
+			"Wheel", String(model_data.extra_wheel), 1
+		)
+		extra_wheel_sprite.position = (
+			Vector2(float(model_data.extra_x), float(model_data.extra_y))
+			- hitch_source
+		) * ART_SCALE
 
 
 func _clear_model() -> void:
@@ -81,13 +136,19 @@ func _clear_model() -> void:
 
 
 func _make_sprite(node_name: String, texture_path: String, layer: int) -> Sprite2D:
+	return _make_sprite_on(self, node_name, texture_path, layer)
+
+
+func _make_sprite_on(
+	parent: Node, node_name: String, texture_path: String, layer: int
+) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.name = node_name
 	sprite.texture = load(texture_path)
 	sprite.scale = Vector2.ONE * ART_SCALE
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.z_index = layer
-	add_child(sprite)
+	parent.add_child(sprite)
 	return sprite
 
 
@@ -105,6 +166,51 @@ func add_travelled_distance(distance: float) -> void:
 func set_body_pose(world_position: Vector2, terrain_angle: float) -> void:
 	position = world_position
 	rotation = terrain_angle
+
+
+func has_integrated_trailer() -> bool:
+	return integrated_trailer_root != null
+
+
+func integrated_trailer_hitch_offset() -> Vector2:
+	return integrated_trailer_root.position if integrated_trailer_root != null else Vector2.ZERO
+
+
+func integrated_trailer_axle_vector() -> Vector2:
+	return extra_wheel_sprite.position if extra_wheel_sprite != null else Vector2.ZERO
+
+
+func integrated_trailer_wheel_radius() -> float:
+	if extra_wheel_sprite == null or extra_wheel_sprite.texture == null:
+		return 0.0
+	return maxf(
+		extra_wheel_sprite.texture.get_width(), extra_wheel_sprite.texture.get_height()
+	) * 0.5 * ART_SCALE
+
+
+func set_integrated_trailer_world_angle(world_angle: float, vehicle_world_angle: float) -> void:
+	if integrated_trailer_root != null:
+		integrated_trailer_root.rotation = wrapf(world_angle - vehicle_world_angle, -PI, PI)
+
+
+func integrated_trailer_world_rotation() -> float:
+	if integrated_trailer_root == null:
+		return global_rotation
+	return global_rotation + integrated_trailer_root.rotation
+
+
+func integrated_trailer_passenger_world_position() -> Vector2:
+	if integrated_trailer_root == null:
+		return global_position
+	var hitch_source := Vector2(
+		float(model_data.get("trailer_hitch_x", 0.0)),
+		float(model_data.get("trailer_hitch_y", 0.0))
+	)
+	var passenger_source := Vector2(
+		float(model_data.get("trailer_passenger_x", hitch_source.x)),
+		float(model_data.get("trailer_passenger_y", hitch_source.y))
+	)
+	return integrated_trailer_root.to_global((passenger_source - hitch_source) * ART_SCALE)
 
 
 func front_axle_offset() -> float:

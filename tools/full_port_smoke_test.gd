@@ -91,7 +91,7 @@ func _initialize() -> void:
 		"res://assets/audio/radio": 6,
 		"res://assets/audio/dialogue": 21,
 		"res://assets/audio/dialogue/polish/no_drunk_no_drive": 8,
-		"res://assets/audio/dialogue/polish/alcohol": 76
+		"res://assets/audio/dialogue/polish/alcohol": 75
 	}
 	for directory_path in required_counts:
 		var ogg_count := _count_extension(String(directory_path), ".ogg")
@@ -100,6 +100,9 @@ func _initialize() -> void:
 			return
 	if not ResourceLoader.exists("res://assets/audio/dialogue/polish/[FARMER]3-2-1-start_.ogg"):
 		_fail("Brakuje głosu sekwencji 3-2-1-START.", game)
+		return
+	if ResourceLoader.exists("res://assets/audio/dialogue/polish/alcohol/vino_021.ogg"):
+		_fail("Błędny plik vino_021.ogg nadal znajduje się w grze.", game)
 		return
 	if (
 		game.main_menu.menu_background == null
@@ -138,7 +141,10 @@ func _initialize() -> void:
 	if game.unlock_full_game("zly-kod", false):
 		_fail("Nieprawidłowy kod odblokował pełną grę.", game)
 		return
-	if not game.unlock_full_game("alejestemnajebany", false):
+	if game.unlock_full_game("alejestemnajebany", false):
+		_fail("Stary kod nadal odblokowuje pełną grę.", game)
+		return
+	if not game.unlock_full_game("bimber", false):
 		_fail("Prawidłowy kod nie odblokował pełnej gry.", game)
 		return
 	game.main_menu._open_developer()

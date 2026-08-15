@@ -94,6 +94,7 @@ func generate_world(seed_value: int) -> void:
 	var route_length := sale_x - 70.0
 	for shop_number in range(1, 4):
 		_flatten_for_shop(70.0 + route_length * (float(shop_number) / 5.0))
+	_flatten_for_shop(70.0 + route_length * 0.5)
 
 	slopes[0] = 0.0
 	slopes[WORLD_WIDTH - 1] = 0.0

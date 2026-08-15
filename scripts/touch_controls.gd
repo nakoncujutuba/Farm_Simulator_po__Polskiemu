@@ -49,6 +49,7 @@ func _process(_delta: float) -> void:
 		touch_capable
 		and game.main_menu != null and not game.main_menu.visible
 		and game.shop_ui != null and not game.shop_ui.visible
+		and (game.stripclub == null or not game.stripclub.is_open)
 		and not game.celebration_active
 		and not game.is_baba_dialogue_active()
 	)
@@ -89,9 +90,13 @@ func _process(_delta: float) -> void:
 	crouch_button.visible = not game.player_in_tractor
 	crouch_button.text = "KUCNIJ\n▼" if polish else "CROUCH\n▼"
 
-	var shop_ready: bool = game._is_in_farm_shop_range() or game._near_roadside_shop()
+	var club_ready: bool = game._near_stripclub()
+	var shop_ready: bool = club_ready or game._is_in_farm_shop_range() or game._near_roadside_shop()
 	shop_button.visible = shop_ready
-	shop_button.text = "SKLEP\nF" if polish else "SHOP\nF"
+	shop_button.text = (
+		("WEJDŹ\nF" if polish else "ENTER\nF")
+		if club_ready else ("SKLEP\nF" if polish else "SHOP\nF")
+	)
 	var shop_blink := shop_ready and int(Time.get_ticks_msec() / 360) % 2 == 0
 	shop_button.modulate = (
 		Color(1.0, 0.78, 0.25, 1.0) if shop_blink else Color(1, 1, 1, 0.88)

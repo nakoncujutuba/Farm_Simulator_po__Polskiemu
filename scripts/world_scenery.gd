@@ -6,6 +6,7 @@ const SILO_X := 70.0
 const SALE_X := WORLD_WIDTH - 100.0
 const SHOP_SCALE := 0.31 * 1.20
 const SHOP_GROUND_SINK := 12.0
+const STRIPCLUB_PATH := "res://assets/stripclub/outside.png"
 const SHOP_PATHS: Array[String] = [
 	"res://assets/shops/sklep_1.png",
 	"res://assets/shops/sklep_2.png",
@@ -16,6 +17,7 @@ var terrain
 var world_seed := 330
 var shop_positions: Array[float] = []
 var shop_types: Array[int] = []
+var stripclub_position := 0.0
 var tree_data: Array[Dictionary] = []
 var mushroom_data: Array[Dictionary] = []
 
@@ -24,7 +26,7 @@ func configure(route_terrain, seed_value: int) -> void:
 	terrain = route_terrain
 	world_seed = seed_value
 	for child in get_children():
-		if child.name.begins_with("RoadsideShop_"):
+		if child.name.begins_with("RoadsideShop_") or child.name == "StripclubOutside":
 			remove_child(child)
 			child.queue_free()
 	_generate_shops()
@@ -61,6 +63,21 @@ func _generate_shops() -> void:
 		sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		sprite.z_index = -2
 		add_child(sprite)
+
+	# Klub stoi dokładnie między drugim i trzecim sklepem na trasie.
+	stripclub_position = (shop_positions[1] + shop_positions[2]) * 0.5
+	var stripclub := Sprite2D.new()
+	stripclub.name = "StripclubOutside"
+	stripclub.texture = load(STRIPCLUB_PATH)
+	stripclub.scale = Vector2.ONE * SHOP_SCALE
+	stripclub.position = Vector2(
+		stripclub_position,
+		terrain.height_at(stripclub_position) + 3.0 + SHOP_GROUND_SINK
+			- stripclub.texture.get_height() * SHOP_SCALE * 0.5
+	)
+	stripclub.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	stripclub.z_index = -2
+	add_child(stripclub)
 
 
 func _add_shop_interior(shop_x: float, shop_type: int, position_index: int) -> void:
@@ -156,6 +173,8 @@ func _near_shop(x: float, radius: float) -> bool:
 	for shop_x in shop_positions:
 		if absf(x - shop_x) < radius:
 			return true
+	if stripclub_position > 0.0 and absf(x - stripclub_position) < radius:
+		return true
 	return false
 
 

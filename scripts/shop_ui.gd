@@ -4,6 +4,7 @@ class_name ShopUi
 const Catalog := preload("res://scripts/vehicle_catalog.gd")
 const Alcohol := preload("res://scripts/alcohol_system.gd")
 const PreviewScript := preload("res://scripts/shop_item_preview.gd")
+const UiStyleScript := preload("res://scripts/ui_style.gd")
 
 const ALCOHOL_EN := {
 	"wine": "Wine", "spirit_wine": "Fortified wine",
@@ -109,6 +110,7 @@ func _ready() -> void:
 		checkbox.size = Vector2(66, 44)
 		checkbox.text = str(copy_index + 1)
 		checkbox.add_theme_font_size_override("font_size", 15)
+		UiStyleScript.apply_gray_checkbox(checkbox)
 		var captured_index := copy_index
 		checkbox.pressed.connect(func(): _toggle_trailer_copy(captured_index))
 		add_child(checkbox)

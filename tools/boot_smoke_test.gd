@@ -27,7 +27,7 @@ func _process(_delta: float) -> bool:
 		"CloudShadow",
 		"Analytics",
 		"HUD", "HUD/Shop", "HUD/DeliveryHud", "HUD/Dashboard",
-		"HUD/TouchControls", "HUD/MainMenu"
+		"HUD/TouchControls", "HUD/StripclubInterior", "HUD/MainMenu"
 	]
 	for node_name in required:
 		if game == null or game.get_node_or_null(node_name) == null:
@@ -114,6 +114,133 @@ func _process(_delta: float) -> bool:
 		push_error("Proceduralny świat nie ma 245 drzew i 90 grzybów.")
 		quit(14)
 		return true
+	var expected_club_x: float = (
+		game.scenery.shop_positions[1] + game.scenery.shop_positions[2]
+	) * 0.5
+	if (
+		game.scenery.get_node_or_null("StripclubOutside") == null
+		or not is_equal_approx(game.scenery.stripclub_position, expected_club_x)
+	):
+		push_error("Stripclub nie stoi między drugim i trzecim sklepem.")
+		quit(23)
+		return true
+	game.money_cents = 220000
+	game.stripclub.open_club()
+	var age_checkbox_style := game.stripclub.adult_confirmation.get_theme_stylebox("normal") as StyleBoxFlat
+	if (
+		not game.stripclub.is_open
+		or not game.stripclub.age_gate.visible
+		or game.stripclub.interior_active
+		or game.stripclub.dancer.texture != null
+		or age_checkbox_style == null
+		or not is_equal_approx(age_checkbox_style.bg_color.r, age_checkbox_style.bg_color.g)
+		or not is_equal_approx(age_checkbox_style.bg_color.g, age_checkbox_style.bg_color.b)
+	):
+		push_error("Bramka 18+ lub szary checkbox nie działają poprawnie.")
+		quit(24)
+		return true
+	game.stripclub.birth_date_input.text = "01011980"
+	game.stripclub._format_birth_date("01011980")
+	if game.stripclub.birth_date_input.text != "01.01.1980":
+		push_error("Pole daty urodzenia nie dodaje automatycznie kropek.")
+		quit(38)
+		return true
+	game.stripclub.previous_birth_date_text = "01."
+	game.stripclub.birth_date_input.text = "01"
+	if game.stripclub.birth_date_input.text != "01":
+		push_error("Automatyczna kropka blokuje kasowanie daty.")
+		quit(39)
+		return true
+	game.stripclub.birth_date_input.text = "01.01.1980"
+	game.stripclub._confirm_age_gate()
+	if not game.stripclub.age_gate.visible or game.stripclub.age_gate_error.text.is_empty():
+		push_error("Bramka 18+ wpuszcza bez zaznaczenia potwierdzenia.")
+		quit(34)
+		return true
+	game.stripclub.birth_date_input.text = "31.02.2000"
+	game.stripclub.adult_confirmation.button_pressed = true
+	game.stripclub._confirm_age_gate()
+	if not game.stripclub.age_gate.visible or game.stripclub.age_gate_error.text.is_empty():
+		push_error("Bramka 18+ przyjęła nieprawidłową datę urodzenia.")
+		quit(32)
+		return true
+	var test_today := {"year": 2026, "month": 8, "day": 15}
+	if (
+		game.stripclub._validate_birth_date("15.08.2008", test_today) != 0
+		or game.stripclub._validate_birth_date("16.08.2008", test_today) != 2
+		or game.stripclub._validate_birth_date("29.02.2007", test_today) != 1
+	):
+		push_error("Bramka 18+ błędnie wylicza urodziny lub lata przestępne.")
+		quit(35)
+		return true
+	game.stripclub.birth_date_input.text = "01.01.1980"
+	game.stripclub._confirm_age_gate()
+	if (
+		game.stripclub.age_gate.visible
+		or not game.stripclub.interior_active
+		or game.stripclub.dancer.texture == null
+		or not game.audio_manager.radio_enabled
+	):
+		push_error("Poprawna weryfikacja 18+ nie otwiera wnętrza stripclubu.")
+		quit(33)
+		return true
+	var club_dance_table: Node = game.stripclub.visual_root.get_node_or_null("DanceTable")
+	if (
+		club_dance_table == null
+		or game.stripclub.visual_root.get_node_or_null("Bar") != null
+		or game.stripclub.inside_farmer.z_index >= club_dance_table.z_index
+		or club_dance_table.z_index >= game.stripclub.dancer.z_index
+		or not is_equal_approx(game.stripclub.dancer.scale.x, 0.9741395)
+		or not is_equal_approx(game.stripclub.inside_farmer.scale.x, 2.145)
+		or game.stripclub.wine_button.position.x > 300.0
+	):
+		push_error("Nowe tło albo kolejność farmer-stolik-tancerka są błędne.")
+		quit(30)
+		return true
+	var club_money_before: int = game.money_cents
+	game.stripclub._buy_wine()
+	if game.money_cents != club_money_before - 20000 or game.stripclub.selected_outfit != "bra":
+		push_error("Pierwsze wino nie zmienia tańca lub ceny.")
+		quit(25)
+		return true
+	game.stripclub._order_slim_girl()
+	if game.stripclub.selected_character != "slim_girl_ginger":
+		push_error("Zamawianie chudej dziewczyny nie działa.")
+		quit(26)
+		return true
+	game.stripclub._buy_wine()
+	game.stripclub._buy_wine()
+	if game.stripclub.selected_outfit != "naked" or game.money_cents != 20000:
+		push_error("Dwa wina dla chudej dziewczyny nie ustawiają tańca naked lub ceny.")
+		quit(27)
+		return true
+	game.stripclub._buy_or_toggle_zoom()
+	if not game.stripclub.zoom_unlocked or not game.stripclub.zoomed or game.money_cents != 0:
+		push_error("Płatne odblokowanie zoomu nie działa.")
+		quit(28)
+		return true
+	game.stripclub._apply_zoom(false)
+	var dancer_half_height: float = (
+		game.stripclub.DANCER_CONTENT_SIZE.y
+		* game.stripclub.NORMAL_DANCER_SCALE * 0.5
+	)
+	var zoom_top: float = game.stripclub.visual_root.position.y + (
+		game.stripclub.NORMAL_DANCER_POSITION.y - dancer_half_height
+	) * game.stripclub.visual_root.scale.y
+	var zoom_bottom: float = game.stripclub.visual_root.position.y + (
+		game.stripclub.NORMAL_DANCER_POSITION.y + dancer_half_height
+	) * game.stripclub.visual_root.scale.y
+	if not is_equal_approx(zoom_top, 36.0) or not is_equal_approx(zoom_bottom, 684.0):
+		push_error("Zoom nie zostawia 5%% zapasu nad i pod pełną sylwetką.")
+		quit(31)
+		return true
+	var previous_row: int = game.stripclub.current_row
+	game.stripclub._choose_next_row()
+	if game.stripclub.row_count > 1 and game.stripclub.current_row == previous_row:
+		push_error("Losowanie powtórzyło ten sam taniec bez przerwy.")
+		quit(29)
+		return true
+	game.stripclub.close_club()
 	game._update_visuals(1.0 / 60.0)
 	if not is_finite(game.tractor_visual_y) or not is_finite(game.tractor_visual_angle):
 		push_error("Sprężynowanie pojazdu zwróciło nieprawidłową pozycję.")
@@ -157,7 +284,7 @@ func _process(_delta: float) -> bool:
 		return true
 	game.dialogue_audio.stop()
 	game.dialogue_audio.stream = null
-	print("GODOT_SMOKE_OK: świat, pojazdy, 3 przyczepy, farmer, alkohol, NPC, pogoda, audio, zapis i HUD działają.")
+	print("GODOT_SMOKE_OK: świat, pojazdy, stripclub, tańce, zakupy, radio, zapis i HUD działają.")
 	game.free()
 	quit(0)
 	return true
